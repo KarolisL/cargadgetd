@@ -196,8 +196,14 @@ func playersAway(inputs []sinkInput, sinks map[string]string, nullName string) [
 	return out
 }
 
+// sinkInputEvent: a stream changed, or an output appeared/went away (a
+// Bluetooth sink connecting must pull music over to it, see route.go).
 func sinkInputEvent(line string) bool {
-	return strings.Contains(line, "on sink-input ")
+	if strings.Contains(line, "on sink-input ") {
+		return true
+	}
+	return strings.Contains(line, "on sink #") &&
+		(strings.Contains(line, "'new'") || strings.Contains(line, "'remove'"))
 }
 
 func hardwareSink(sinks map[string]string, sinkIdx, nullName string) string {

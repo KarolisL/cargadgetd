@@ -316,6 +316,12 @@ func TestSinkInputEvent(t *testing.T) {
 	if !sinkInputEvent("Event 'new' on sink-input #12") || !sinkInputEvent("Event 'change' on sink-input #3") {
 		t.Fatal("sink-input event")
 	}
+	if !sinkInputEvent("Event 'new' on sink #22") || !sinkInputEvent("Event 'remove' on sink #22") {
+		t.Fatal("sink added/removed")
+	}
+	if sinkInputEvent("Event 'change' on sink #3") {
+		t.Fatal("sink change is not interesting")
+	}
 	if sinkInputEvent("Event 'new' on client #1") || sinkInputEvent("Event 'remove' on source-output #4") {
 		t.Fatal("other event")
 	}

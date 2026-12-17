@@ -9,7 +9,8 @@ import (
 // Route override, written by the "Audio output" app (harbour-audioout).
 // The file holds one word:
 //
-//	car        (or no file) music goes to the capture sink, as before
+//	auto       (or no file) a connected Bluetooth sink wins, else the car
+//	car        music goes to the capture sink even with Bluetooth connected
 //	phone      keep music on the phone speaker
 //	bluetooth  keep music on a connected Bluetooth sink
 //
@@ -25,16 +26,16 @@ func routePath() string {
 
 func parseRoute(text string) string {
 	switch r := strings.TrimSpace(text); r {
-	case "phone", "bluetooth":
+	case "car", "phone", "bluetooth":
 		return r
 	}
-	return "car"
+	return "auto"
 }
 
 func readRoute() string {
 	b, err := os.ReadFile(routePath())
 	if err != nil {
-		return "car"
+		return "auto"
 	}
 	return parseRoute(string(b))
 }
@@ -48,7 +49,7 @@ func routeSink(route string, sinks map[string]string) string {
 	}
 	sort.Strings(names)
 	switch route {
-	case "bluetooth":
+	case "bluetooth", "auto":
 		for _, n := range names {
 			if strings.HasPrefix(n, "bluez_sink.") {
 				return n
