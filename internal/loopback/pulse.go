@@ -616,11 +616,35 @@ func (p *pulseLoopback) adopt() {
 	}
 	sinks := parseShortSinks(sinksOut)
 	want := loopSinkName()
+	// The Audio output app can keep music on the phone or Bluetooth instead.
+	override := ""
+	if r := readRoute(); r != "car" {
+		override = routeSink(r, sinks)
+	}
+	if override != "" {
+		want = override
+	}
 	inOut, err := runPactl("list", "sink-inputs")
 	if err != nil {
 		return
 	}
 	away := playersAway(parseSinkInputs(inOut), sinks, want)
+	if override != "" {
+		// Not captured: give the stream back the volume it had before the car.
+		snap := readVolumeState()
+		for _, in := range away {
+			if _, err := runPactl("move-sink-input", in.ID, want); err != nil {
+				fmt.Fprintf(os.Stderr, "loopback: move #%s: %v\n", in.ID, err)
+				continue
+			}
+			restoreSinkInputVolume(in.ID, snap)
+			fmt.Fprintf(os.Stderr, "loopback: route override, sink-input #%s -> %s\n", in.ID, want)
+		}
+		if len(away) > 0 {
+			clearVolumeState()
+		}
+		return
+	}
 	wrote := false
 	for _, in := range away {
 		if !wrote && (in.Volume != "" || in.Mute != "") {
