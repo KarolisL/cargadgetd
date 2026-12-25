@@ -77,6 +77,8 @@ func (m *MD) CallAudio(active, useCar int) {
 	if m == nil {
 		return
 	}
+	m.callHold.Store(active != 0)
+	m.wakeAudio()
 	m.mu.Lock()
 	h := m.hf
 	m.mu.Unlock()

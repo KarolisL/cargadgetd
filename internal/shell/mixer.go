@@ -128,22 +128,23 @@ func (m *Mixer) Pending() bool {
 	return len(m.pending) > 0
 }
 
-// Mix writes one host-format chunk into dst (zeros dst first).
-// Starts only after two full chunks are queued (one to send, one ahead).
-// Never copies a partial chunk - a short buffer is silence, not a click.
-func (m *Mixer) Mix(dst []int16) {
+// Mix writes one host-format chunk into dst and reports whether that chunk
+// was consumed. It zeros dst either way. The first chunk waits until a
+// second full chunk is queued (one to send, one ahead). A short buffer is
+// left in place so the caller does not send silence.
+func (m *Mixer) Mix(dst []int16) bool {
 	for i := range dst {
 		dst[i] = 0
 	}
 	if m == nil || len(dst) == 0 {
-		return
+		return false
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	need := len(dst)
 	if !m.primed {
 		if len(m.pending) < need*2 {
-			return
+			return false
 		}
 		m.primed = true
 	}
@@ -151,11 +152,44 @@ func (m *Mixer) Mix(dst []int16) {
 		if len(m.pending) == 0 {
 			m.primed = false
 		}
-		return
+		return false
 	}
 	copy(dst, m.pending[:need])
 	m.pending = m.pending[need:]
 	m.cond.Broadcast()
+	return true
+}
+
+// Restore puts a chunk back at the front after a send that did not land.
+// The chunk was already a full Mix, so the next Mix emits it without
+// waiting for another one ahead.
+func (m *Mixer) Restore(chunk []int16) {
+	if m == nil || len(chunk) == 0 {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return
+	}
+	front := make([]int16, len(chunk)+len(m.pending))
+	copy(front, chunk)
+	copy(front[len(chunk):], m.pending)
+	m.pending = front
+	m.primed = true
+}
+
+// Clear drops queued PCM and wakes a PlayBlocking waiter. The next Mix
+// waits for two full chunks again.
+func (m *Mixer) Clear() {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.pending = nil
+	m.primed = false
+	m.cond.Broadcast()
+	m.mu.Unlock()
 }
 
 func resample(in []int16, nframes, inCh, inRate, outRate, outCh int) []int16 {

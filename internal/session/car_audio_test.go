@@ -86,6 +86,23 @@ func TestSubaruDiscoverySelectsHandsfreeNotGuidance(t *testing.T) {
 	}
 }
 
+func TestCallHoldFollowsTheCall(t *testing.T) {
+	m := testMD()
+	if m.CallHeld() {
+		t.Fatal("held before a call")
+	}
+	var wakes int
+	m.SetAudioWake(func() { wakes++ })
+	m.CallAudio(1, 0)
+	if !m.CallHeld() || wakes != 1 {
+		t.Fatalf("held %v wakes %d", m.CallHeld(), wakes)
+	}
+	m.CallAudio(0, 0)
+	if m.CallHeld() || wakes != 2 {
+		t.Fatalf("after hangup held %v wakes %d", m.CallHeld(), wakes)
+	}
+}
+
 func TestDesktopDiscoveryHasNoCarAddress(t *testing.T) {
 	// Guidance on 4 and media on 5, the desktop head unit shape, with no
 	// Bluetooth service.
