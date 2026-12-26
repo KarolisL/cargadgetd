@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/cargadgetd/cargadgetd/internal/cfg"
+	"github.com/cargadgetd/cargadgetd/internal/gps"
 	"github.com/cargadgetd/cargadgetd/internal/rgh"
 	"github.com/cargadgetd/cargadgetd/internal/shell"
 	"github.com/cargadgetd/cargadgetd/internal/videoenc"
@@ -42,6 +43,7 @@ type coreState struct {
 	sink       string
 	player     string
 	gps        string
+	mockRoute  string
 	transport  string
 	firstRun   bool
 	peer       string
@@ -69,11 +71,15 @@ func saveGPS(label string) error {
 	return patchSectionKey(userConfigPath(), "gps", "backend", id)
 }
 
+func saveMockRoute(label string) error {
+	return patchSectionKey(userConfigPath(), "gps", "mock_route", gps.NormalizeMockRoute(label))
+}
+
 func loadCore() coreState {
 	st := coreState{
 		shellID: "basic", dropFrames: 20, audio: true, audioType: "auto", encoder: "droidmedia",
 		videoSize: "auto", frameMs: 33, live: true, videoIndex: -1, audioIndex: -1,
-		loopback: true, sink: "sink.null", gps: "geoclue",
+		loopback: true, sink: "sink.null", gps: "geoclue", mockRoute: "Katowice_1",
 		transport: "usb", firstRun: true,
 		listen: "ffs:///dev/usb-ffs/aa", control: "tcp://127.0.0.1:9277",
 		certs:      rgh.ConfigDefault,
@@ -229,7 +235,8 @@ type coreFile struct {
 		Player   *string `yaml:"player"`
 	} `yaml:"music"`
 	GPS *struct {
-		Backend *string `yaml:"backend"`
+		Backend   *string `yaml:"backend"`
+		MockRoute *string `yaml:"mock_route"`
 	} `yaml:"gps"`
 }
 
@@ -363,6 +370,9 @@ func applyCore(path string, dst *coreState) {
 	}
 	if f.GPS != nil && f.GPS.Backend != nil && strings.TrimSpace(*f.GPS.Backend) != "" {
 		dst.gps = strings.TrimSpace(*f.GPS.Backend)
+	}
+	if f.GPS != nil && f.GPS.MockRoute != nil && strings.TrimSpace(*f.GPS.MockRoute) != "" {
+		dst.mockRoute = gps.NormalizeMockRoute(*f.GPS.MockRoute)
 	}
 }
 

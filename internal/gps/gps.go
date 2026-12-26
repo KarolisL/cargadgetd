@@ -112,7 +112,7 @@ func Register(id string, open func() Source) {
 }
 
 func init() {
-	Register("mock", func() Source { return mockSource{} })
+	Register("mock", openMock)
 	Register("geoclue", openGeoclue)
 }
 
@@ -124,10 +124,3 @@ func Open(kind string) Source {
 	}
 	return openGeoclue()
 }
-
-type mockSource struct{}
-
-// Snapshot is the demo speed. It has no position, so the map stays empty.
-func (mockSource) Snapshot() Fix { return Fix{Kmh: 42, HasSpeed: true} }
-
-func (mockSource) Close() {}
