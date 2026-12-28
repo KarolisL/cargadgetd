@@ -69,7 +69,8 @@ type fileShell struct {
 }
 
 type fileGPS struct {
-	Backend *string `yaml:"backend"`
+	Backend   *string `yaml:"backend"`
+	MockRoute *string `yaml:"mock_route"`
 }
 
 type fileMusic struct {
@@ -220,6 +221,9 @@ func (f fileConfig) merge(dst *Config) {
 	if f.GPS != nil && f.GPS.Backend != nil && strings.TrimSpace(*f.GPS.Backend) != "" {
 		dst.GPS.Backend = gps.Normalize(*f.GPS.Backend)
 	}
+	if f.GPS != nil && f.GPS.MockRoute != nil && strings.TrimSpace(*f.GPS.MockRoute) != "" {
+		dst.GPS.MockRoute = gps.NormalizeMockRoute(*f.GPS.MockRoute)
+	}
 }
 
 // outConfig is the on-disk shape. Value fields (not pointers) so zeros and
@@ -282,7 +286,8 @@ type outShell struct {
 }
 
 type outGPS struct {
-	Backend string `yaml:"backend"`
+	Backend   string `yaml:"backend"`
+	MockRoute string `yaml:"mock_route"`
 }
 
 type outApps struct {
@@ -328,7 +333,7 @@ func encodeYAML(c *Config) ([]byte, error) {
 		},
 		Gadget: outGadget{Path: c.Gadget.Path, Bin: c.Gadget.Bin},
 		Shell:  outShell{ID: c.Shell.ID, DropFrames: c.Shell.DropFrames},
-		GPS:    outGPS{Backend: c.GPS.Backend},
+		GPS:    outGPS{Backend: c.GPS.Backend, MockRoute: c.GPS.MockRoute},
 		Apps: outApps{
 			Strict: c.Apps.Strict,
 		},

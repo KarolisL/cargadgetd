@@ -19,6 +19,7 @@ import (
 	"github.com/cargadgetd/cargadgetd/internal/cfg"
 	"github.com/cargadgetd/cargadgetd/internal/control"
 	"github.com/cargadgetd/cargadgetd/internal/ffs"
+	"github.com/cargadgetd/cargadgetd/internal/gps"
 	"github.com/cargadgetd/cargadgetd/internal/handsfree"
 	"github.com/cargadgetd/cargadgetd/internal/livevid"
 	"github.com/cargadgetd/cargadgetd/internal/loopback"
@@ -404,6 +405,7 @@ func runSession(md *session.MD, usbPace bool) {
 				log.Printf("shell: no libcargadgetd_app_<id>.so in %v", pluginDirs)
 			}
 			ui.StartApps()
+			gps.SelectMockRoute(conf.GPS.MockRoute)
 			ui.StartGPS(conf.GPS.Backend)
 			ui.WatchNotifications()
 			publishNowPlaying(md, ui)

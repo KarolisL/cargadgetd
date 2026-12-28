@@ -33,7 +33,7 @@ func TestDefaultMatchesDocumentedZeros(t *testing.T) {
 	if c.Shell.ID != "basic" || c.Shell.DropFrames != 20 {
 		t.Fatalf("shell %+v", c.Shell)
 	}
-	if c.GPS.Backend != "geoclue" {
+	if c.GPS.Backend != "geoclue" || c.GPS.MockRoute != "Katowice_1" {
 		t.Fatalf("gps %+v", c.GPS)
 	}
 	if !c.Music.Loopback || c.Music.Sink != "sink.null" {
@@ -176,6 +176,26 @@ func TestGPSBackendIgnoresOldNeonKey(t *testing.T) {
 	}
 	if c.GPS.Backend != "mock" {
 		t.Fatalf("backend %q", c.GPS.Backend)
+	}
+	if err := os.WriteFile(p, []byte("gps:\n  backend: mock\n  mock_route: Katowice_1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c = Default()
+	if err := applyFile(c, p); err != nil {
+		t.Fatal(err)
+	}
+	if c.GPS.MockRoute != "Katowice_1" {
+		t.Fatalf("mock route %q", c.GPS.MockRoute)
+	}
+	if err := os.WriteFile(p, []byte("gps:\n  mock_route: nope\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c = Default()
+	if err := applyFile(c, p); err != nil {
+		t.Fatal(err)
+	}
+	if c.GPS.MockRoute != "Katowice_1" {
+		t.Fatalf("unknown mock route %q", c.GPS.MockRoute)
 	}
 }
 

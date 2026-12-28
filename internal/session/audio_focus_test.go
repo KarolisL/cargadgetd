@@ -15,7 +15,7 @@ func TestAudioFocusGrantStates(t *testing.T) {
 		{name: "gain", body: []byte{0x08, 0x01, 0x10, 0x00}, grant: true},
 		{name: "gain transient", body: []byte{0x08, 0x02}, grant: true},
 		{name: "loss", body: []byte{0x08, 0x03, 0x10, 0x01}, grant: false},
-		{name: "duck", body: []byte{0x08, 0x04}, grant: true},
+		{name: "duck", body: []byte{0x08, 0x04}, grant: false},
 		{name: "loss transient", body: []byte{0x08, 0x05}, grant: false},
 		{name: "gain media", body: []byte{0x08, 0x06}, grant: true},
 		{name: "gain guidance", body: []byte{0x08, 0x07}, grant: true},
@@ -77,18 +77,18 @@ func TestAudioFocusLossThenGainRestartsPCM(t *testing.T) {
 	}
 }
 
-func TestAudioFocusDuckKeepsPCM(t *testing.T) {
+func TestAudioFocusDuckStopsPCM(t *testing.T) {
 	m := NewMD(nil, nil, log.New(io.Discard, "", 0))
 	m.audioStarted.Store(true)
 	m.audioFocusGrant.Store(true)
 	if err := m.handle(0, 0, []byte{0x00, 0x13, 0x08, 0x04}); err != nil {
 		t.Fatal(err)
 	}
-	if !m.AudioFocusGranted() {
-		t.Fatal("LOSS_TRANSIENT_CAN_DUCK should keep PCM")
+	if m.AudioFocusGranted() {
+		t.Fatal("LOSS_TRANSIENT_CAN_DUCK should stop PCM")
 	}
 	if msg, ok := tryAudio(m); ok {
-		t.Fatalf("duck while granted enqueued %x", msg.payload)
+		t.Fatalf("duck enqueued %x", msg.payload)
 	}
 }
 

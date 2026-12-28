@@ -77,13 +77,11 @@ func TestMixerPrebuffersOneChunk(t *testing.T) {
 	m := NewMixer(48000, 1)
 	m.Play([]int16{1, 2}, 2, 1, 48000)
 	dst := make([]int16, 2)
-	m.Mix(dst)
-	if dst[0] != 0 || dst[1] != 0 {
+	if m.Mix(dst) || dst[0] != 0 || dst[1] != 0 {
 		t.Fatalf("emitted before one-ahead: %v", dst)
 	}
 	m.Play([]int16{3, 4}, 2, 1, 48000)
-	m.Mix(dst)
-	if dst[0] != 1 || dst[1] != 2 {
+	if !m.Mix(dst) || dst[0] != 1 || dst[1] != 2 {
 		t.Fatalf("first chunk %v", dst)
 	}
 	if len(m.pending) != 2 || m.pending[0] != 3 || m.pending[1] != 4 {
@@ -165,5 +163,35 @@ func TestMixerDoesNotEmitPartialChunk(t *testing.T) {
 	m.Mix(dst)
 	if dst[0] != 1 || dst[3] != 4 {
 		t.Fatalf("full chunk %v", dst)
+	}
+}
+
+func TestMixerRestorePutsChunkFirst(t *testing.T) {
+	m := NewMixer(48000, 1)
+	m.Play([]int16{1, 2, 3, 4}, 4, 1, 48000)
+	dst := make([]int16, 2)
+	if !m.Mix(dst) || dst[0] != 1 || dst[1] != 2 {
+		t.Fatalf("took %v", dst)
+	}
+	m.Restore(dst)
+	if !m.Mix(dst) || dst[0] != 1 || dst[1] != 2 {
+		t.Fatalf("restored %v", dst)
+	}
+	if !m.Mix(dst) || dst[0] != 3 || dst[1] != 4 {
+		t.Fatalf("second %v", dst)
+	}
+}
+
+func TestMixerClearDropsAndUnprimes(t *testing.T) {
+	m := NewMixer(48000, 1)
+	m.Play([]int16{1, 2, 3, 4}, 4, 1, 48000)
+	m.Clear()
+	dst := make([]int16, 2)
+	if m.Mix(dst) || dst[0] != 0 {
+		t.Fatalf("cleared mix %v", dst)
+	}
+	m.Play([]int16{5, 6}, 2, 1, 48000)
+	if m.Mix(dst) {
+		t.Fatal("emitted without one-ahead after clear")
 	}
 }

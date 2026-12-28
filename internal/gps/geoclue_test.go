@@ -14,9 +14,13 @@ func TestNormalizeGPS(t *testing.T) {
 	if Normalize("mock") != "mock" || Normalize("Mock") != "mock" {
 		t.Fatal(Normalize("Mock"))
 	}
+	SelectMockRoute("Katowice_1")
 	mock := Open("mock").Snapshot()
-	if mock.Kmh != 42 || !mock.HasSpeed || mock.HasPos || mock.HasCourse {
+	if !mock.HasPos || !mock.HasSpeed || !mock.HasCourse || mock.Kmh < 0 {
 		t.Fatalf("mock %+v", mock)
+	}
+	if math.Abs(mock.Lat-50.25871) > 1e-4 || math.Abs(mock.Lon-19.021181) > 1e-4 {
+		t.Fatalf("mock start %+v", mock)
 	}
 }
 

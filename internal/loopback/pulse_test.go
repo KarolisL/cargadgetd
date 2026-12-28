@@ -325,6 +325,12 @@ func TestSinkInputEvent(t *testing.T) {
 	if sinkInputEvent("Event 'new' on client #1") || sinkInputEvent("Event 'remove' on source-output #4") {
 		t.Fatal("other event")
 	}
+	if !pulseWatchEvent("Event 'remove' on source-output #4") || !pulseWatchEvent("Event 'new' on sink-input #12") {
+		t.Fatal("watch event")
+	}
+	if pulseWatchEvent("Event 'new' on client #1") {
+		t.Fatal("client event")
+	}
 }
 
 func TestVolumeStateFileRoundTrip(t *testing.T) {

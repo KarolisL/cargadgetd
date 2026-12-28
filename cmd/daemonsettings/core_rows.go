@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/cargadgetd/cargadgetd/internal/cfg"
+	"github.com/cargadgetd/cargadgetd/internal/gps"
 	"github.com/cargadgetd/cargadgetd/internal/rgh"
 	"github.com/cargadgetd/cargadgetd/internal/videoenc"
 )
@@ -62,6 +63,7 @@ var coreSpecs = []coreSpec{
 	{label: "Music sink", kind: settingString, get: func(s coreState) string { return s.sink }, set: saveSink},
 	{label: "Music player", kind: settingString, get: func(s coreState) string { return s.player }, set: saveQuoted("music", "player")},
 	{label: "GPS", kind: settingEnum, enums: "GeoClue,Mock", get: func(s coreState) string { return gpsLabel(s.gps) }, set: saveGPS},
+	{label: "Mock route", kind: settingEnum, enumsFn: gps.MockRouteLabels, get: func(s coreState) string { return gps.NormalizeMockRoute(s.mockRoute) }, set: saveMockRoute},
 	{label: "Transport", kind: settingEnum, enumsFn: func() string { return cfg.TransportTitles() }, accept: func(v string) bool {
 		_, ok := cfg.ParseTransport(v)
 		return ok

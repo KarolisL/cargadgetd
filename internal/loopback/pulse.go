@@ -206,6 +206,12 @@ func sinkInputEvent(line string) bool {
 		(strings.Contains(line, "'new'") || strings.Contains(line, "'remove'"))
 }
 
+// pulseWatchEvent is a sink-input change (adopt a player) or a source-output
+// change (parec may have been moved onto the microphone).
+func pulseWatchEvent(line string) bool {
+	return sinkInputEvent(line) || strings.Contains(line, "on source-output ")
+}
+
 func hardwareSink(sinks map[string]string, sinkIdx, nullName string) string {
 	if name := sinks[sinkIdx]; name != "" && name != nullName {
 		return name
@@ -447,8 +453,10 @@ func (p *pulseLoopback) Run(stop <-chan struct{}) {
 		case <-tick.C:
 			p.ensure()
 			p.adopt()
+			p.repin()
 		case <-events:
 			p.adopt()
+			p.repin()
 		}
 	}
 }
@@ -486,7 +494,7 @@ func (p *pulseLoopback) subscribe(stop <-chan struct{}, events chan<- struct{}) 
 		}()
 		sc := bufio.NewScanner(out)
 		for sc.Scan() {
-			if sinkInputEvent(sc.Text()) {
+			if pulseWatchEvent(sc.Text()) {
 				select {
 				case events <- struct{}{}:
 				default:
@@ -777,6 +785,51 @@ func (p *pulseLoopback) stopped() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.halted || p.wantOff
+}
+
+// repin moves parec back to the music monitor if a call switched its source.
+func (p *pulseLoopback) repin() {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	if p.halted || p.wantOff || p.cmd == nil || p.cmd.Process == nil {
+		p.mu.Unlock()
+		return
+	}
+	pid := p.cmd.Process.Pid
+	p.mu.Unlock()
+	want := loopSinkName() + ".monitor"
+	if err := repinSource(pid, want); err != nil {
+		fmt.Fprintf(os.Stderr, "loopback: repin: %v\n", err)
+	}
+}
+
+func repinSource(pid int, wantSrc string) error {
+	if pid <= 0 || wantSrc == "" {
+		return nil
+	}
+	out, err := runPactl("list", "source-outputs")
+	if err != nil {
+		return err
+	}
+	so, ok := pickSourceOutputByPID(parseSourceOutputs(out), pid)
+	if !ok {
+		return nil
+	}
+	srcsOut, err := runPactl("list", "short", "sources")
+	if err != nil {
+		return err
+	}
+	name := parseShortSinks(srcsOut)[so.Source]
+	if name == wantSrc {
+		return nil
+	}
+	if _, err := runPactl("move-source-output", so.ID, wantSrc); err != nil {
+		return fmt.Errorf("move-source-output #%s -> %s: %w", so.ID, wantSrc, err)
+	}
+	fmt.Fprintf(os.Stderr, "loopback: parec source-output #%s back to %s (was %s)\n", so.ID, wantSrc, name)
+	return nil
 }
 
 func pinSourceOutput(pid int, wantSrc string) error {

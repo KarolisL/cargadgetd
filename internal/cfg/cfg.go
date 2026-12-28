@@ -112,9 +112,9 @@ type Shell struct {
 	DropFrames int
 }
 
-// GPS is the session location client. Backend is geoclue or mock.
 type GPS struct {
-	Backend string
+	Backend   string
+	MockRoute string
 }
 
 var (
@@ -160,7 +160,7 @@ func Default() *Config {
 			Strict: false,
 		},
 		Shell: Shell{ID: "basic", DropFrames: 20},
-		GPS:   GPS{Backend: "geoclue"},
+		GPS:   GPS{Backend: "geoclue", MockRoute: "Katowice_1"},
 		Music: Music{
 			Loopback: true,
 			Sink:     "sink.null",

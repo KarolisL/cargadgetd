@@ -189,6 +189,10 @@ type MD struct {
 	audioFocusOK    chan struct{}
 	audioFocusOnce  sync.Once
 	audioFocusGrant atomic.Bool
+	audioWake       func()
+
+	// callHold is set while a phone call owns the speakers. Media PCM stops.
+	callHold atomic.Bool
 
 	audioStarted atomic.Bool
 
@@ -939,6 +943,7 @@ func (m *MD) handle(channel uint8, flags uint8, payload []byte) error {
 			m.audioFocusGrant.Store(false)
 			m.log.Printf("audio focus NOT granted - PCM must stop")
 		}
+		m.wakeAudio()
 		m.emit(Event{Type: "audio_focus", Payload: append([]byte{}, body...)})
 		return nil
 
@@ -1982,12 +1987,45 @@ func (m *MD) ConsumeForceVideoIDR() bool { return m.forceVideoIDR.Swap(false) }
 
 func (m *MD) AudioFocusGranted() bool { return m.audioFocusGrant.Load() }
 
+// SetAudioWake registers the USB drain. It runs when focus or call-hold
+// changes so a stopped stream resumes without waiting for the next sample.
+func (m *MD) SetAudioWake(fn func()) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.audioWake = fn
+	m.mu.Unlock()
+}
+
+func (m *MD) wakeAudio() {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	fn := m.audioWake
+	m.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+// CallHeld reports that a phone call owns the speakers.
+func (m *MD) CallHeld() bool {
+	if m == nil {
+		return false
+	}
+	return m.callHold.Load()
+}
+
 // audioFocusGrantsPCM reports whether PCM may flow for a GAL AudioFocusStateType.
 // GAIN=1, GAIN_TRANSIENT=2, LOSS=3, LOSS_TRANSIENT_CAN_DUCK=4, LOSS_TRANSIENT=5,
 // GAIN_MEDIA_ONLY=6, GAIN_TRANSIENT_GUIDANCE_ONLY=7.
+// Duck stops the media stream. A ducked call used to keep full-level PCM,
+// which is how a microphone rode the music pipe into the car speakers.
 func audioFocusGrantsPCM(state int) bool {
 	switch state {
-	case 1, 2, 4, 6, 7:
+	case 1, 2, 6, 7:
 		return true
 	default:
 		return false
@@ -2127,7 +2165,8 @@ func (m *MD) waitAudioInFlightBelow(wait time.Duration, max int32) error {
 
 // AbandonAudioCredit clears a stuck USB PCM credit. usbmon: after a large
 // audio Bi the host often submits Bo (MediaAck) that never completes; waiting
-// forever then freezes video/pings. Prefer abandon + PCM cooldown over wedging.
+// forever then freezes video/pings. The caller adds the wait to the sample
+// clock and retries the same samples.
 func (m *MD) AbandonAudioCredit(reason string) {
 	if !m.usbBulk || !m.audioAckRequired() {
 		return
